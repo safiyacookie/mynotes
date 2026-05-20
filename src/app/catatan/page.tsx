@@ -3,19 +3,31 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Note } from "@/types/note";
-import { getNotes, saveNotes, getCategoryColor, formatDate } from "@/lib/utils";
+import { getCategoryColor, formatDate } from "@/lib/utils";
 import { Search, Trash2, Calendar, Home, PlusCircle, List, FileText } from "lucide-react";
 import Image from "next/image";
 
 export default function NotesPage() {
   const [notes, setNotes] = useState<Note[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [loading, setLoading] = useState(true);
 
-  // Load data dari localStorage saat mount
+  // Load data dari API PostgreSQL
   useEffect(() => {
-    const loaded = getNotes();
-    setNotes(loaded);
+    fetchNotes();
   }, []);
+
+  async function fetchNotes() {
+    try {
+      const res = await fetch("/api/notes");
+      const data = await res.json();
+      setNotes(data);
+    } catch (error) {
+      console.error("Gagal mengambil data:", error);
+    } finally {
+      setLoading(false);
+    }
+  }
 
   // Filter berdasarkan search
   const filtered = notes.filter(
@@ -25,13 +37,26 @@ export default function NotesPage() {
   );
 
   // Hapus catatan
-  const handleDelete = (id: string) => {
-    if (confirm("Hapus catatan ini?")) {
-      const updated = notes.filter((n) => n.id !== id);
-      setNotes(updated);
-      saveNotes(updated);
+  async function handleDelete(id: string) {
+    if (!confirm("Hapus catatan ini?")) return;
+
+    try {
+      const res = await fetch(`/api/notes/${id}`, { method: "DELETE" });
+      if (res.ok) {
+        setNotes((prev) => prev.filter((n) => n.id !== id));
+      }
+    } catch (error) {
+      alert("Gagal menghapus catatan");
     }
-  };
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen pb-20">
